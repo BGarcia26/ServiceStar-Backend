@@ -138,6 +138,26 @@ class ServicestarApiApplicationTests {
     }
 
     @Test
+    void unTokenVigenteSePuedeRenovar() throws Exception {
+        String login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"admin@servicestar.cl\",\"password\":\"Admin123*\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(login, "$.token");
+
+        // Con un token vigente se obtiene uno nuevo, con fecha de expiración y los datos del usuario.
+        mvc.perform(post("/api/auth/renovar").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isString())
+                .andExpect(jsonPath("$.expiraEn").exists())
+                .andExpect(jsonPath("$.usuario.rol").value("ADMIN"));
+
+        // Sin token, o con un token alterado, no se renueva.
+        mvc.perform(post("/api/auth/renovar")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/renovar").header("Authorization", "Bearer " + token + "x"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void swaggerDocumentaLosEndpoints() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())

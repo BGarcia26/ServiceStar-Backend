@@ -46,4 +46,13 @@ public class AuthController {
     public UsuarioResponse perfil(@AuthenticationPrincipal Jwt jwt) {
         return service.perfil(jwt.getSubject());
     }
+
+    // Entrega un token nuevo antes de que el actual expire, sin volver a pedir la contraseña.
+    // Solo funciona con un token vigente: uno vencido o alterado recibe 401.
+    @PostMapping("/renovar")
+    @Operation(summary = "Renovar el token", description = "Requiere un token vigente. Devuelve un token nuevo con una nueva fecha de expiración.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    public AuthResponse renovar(@AuthenticationPrincipal Jwt jwt) {
+        return service.renovar(jwt.getSubject());
+    }
 }

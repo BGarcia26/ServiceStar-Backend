@@ -62,6 +62,16 @@ public class AuthService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El usuario ya no existe."));
     }
 
+    // Genera un token nuevo para el dueño del token actual.
+    // Se vuelve a leer el usuario de la base de datos: si cambió su rol, el token nuevo lo refleja,
+    // y si la cuenta fue eliminada ya no se renueva.
+    @Transactional(readOnly = true)
+    public AuthResponse renovar(String correo) {
+        Usuario usuario = repository.findByCorreoIgnoreCase(correo)
+                .orElseThrow(() -> new CredencialesInvalidasException("La cuenta ya no existe. Vuelve a iniciar sesión."));
+        return respuestaCon(usuario);
+    }
+
     private AuthResponse respuestaCon(Usuario usuario) {
         TokenService.TokenGenerado token = tokenService.generar(usuario);
         return new AuthResponse(token.token(), token.expiraEn(), UsuarioResponse.desde(usuario));

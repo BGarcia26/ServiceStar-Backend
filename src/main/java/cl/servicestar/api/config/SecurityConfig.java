@@ -51,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/contactos/mios").hasAnyRole("CLIENTE", "ADMIN")
                         // Listar, editar, cambiar estado y eliminar: solo ADMIN.
                         .requestMatchers("/api/contactos/**").hasRole("ADMIN")
-                        // El resto (por ejemplo /api/auth/perfil) solo exige estar autenticado.
+                        // El resto (por ejemplo /api/auth/perfil y /api/auth/renovar) solo exige estar autenticado.
                         .anyRequest().authenticated())
                 // Valida el token JWT del header "Authorization: Bearer <token>".
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorDeRoles())));
