@@ -157,6 +157,66 @@ class ServicestarApiApplicationTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    private static final String PRODUCTO_VALIDO = """
+            {"nombre":"Notebook de prueba","descripcion":"Equipo de prueba para el catálogo.",
+             "categoria":"Laptops","marca":"Dell","etiqueta":"","imagen":"https://ejemplo.cl/foto.jpg"}
+            """;
+
+    @Test
+    void cualquierVisitantePuedeVerElCatalogo() throws Exception {
+        // La migración V5 carga 4 productos iniciales.
+        mvc.perform(get("/api/productos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].categoria").value("Monitores"));
+        mvc.perform(get("/api/productos/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marca").value("Dell"));
+        mvc.perform(get("/api/productos/9999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void soloElAdministradorModificaElCatalogo() throws Exception {
+        // Sin token: 401. Con rol CLIENTE: 403.
+        mvc.perform(post("/api/productos").contentType(MediaType.APPLICATION_JSON).content(PRODUCTO_VALIDO))
+                .andExpect(status().isUnauthorized());
+        String registro = mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Cliente Dos\",\"correo\":\"dos@cliente.cl\",\"password\":\"Cliente123\"}"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/productos").header("Authorization", "Bearer " + JsonPath.read(registro, "$.token"))
+                        .contentType(MediaType.APPLICATION_JSON).content(PRODUCTO_VALIDO))
+                .andExpect(status().isForbidden());
+
+        String login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"admin@servicestar.cl\",\"password\":\"Admin123*\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String bearer = "Bearer " + JsonPath.<String>read(login, "$.token");
+
+        // Validaciones: imagen que no es URL y nombre vacío.
+        mvc.perform(post("/api/productos").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content(PRODUCTO_VALIDO.replace("https://ejemplo.cl/foto.jpg", "foto").replace("Notebook de prueba", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.imagen").exists())
+                .andExpect(jsonPath("$.errores.nombre").exists());
+
+        // CREATE, UPDATE y DELETE.
+        String creado = mvc.perform(post("/api/productos").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(PRODUCTO_VALIDO))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etiqueta").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        Integer id = JsonPath.read(creado, "$.id");
+
+        mvc.perform(put("/api/productos/" + id).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content(PRODUCTO_VALIDO.replace("Notebook de prueba", "Notebook editado")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Notebook editado"));
+
+        mvc.perform(delete("/api/productos/" + id).header("Authorization", bearer))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/productos/" + id)).andExpect(status().isNotFound());
+    }
+
     @Test
     void swaggerDocumentaLosEndpoints() throws Exception {
         mvc.perform(get("/v3/api-docs"))

@@ -49,6 +49,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/contactos").permitAll()
                         // Un cliente solo puede ver sus propios requerimientos.
                         .requestMatchers(HttpMethod.GET, "/api/contactos/mios").hasAnyRole("CLIENTE", "ADMIN")
+                        // Catálogo de la tienda: cualquiera puede verlo; solo ADMIN lo modifica.
+                        .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/*").permitAll()
+                        .requestMatchers("/api/productos/**").hasRole("ADMIN")
                         // Listar, editar, cambiar estado y eliminar: solo ADMIN.
                         .requestMatchers("/api/contactos/**").hasRole("ADMIN")
                         // El resto (por ejemplo /api/auth/perfil y /api/auth/renovar) solo exige estar autenticado.
